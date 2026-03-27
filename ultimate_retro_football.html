@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Ultimate Retro Football</title>
+<style>
+body{margin:0;background:#0f172a;color:white;font-family:Arial;text-align:center}
+header{padding:12px;background:#1e293b;font-size:20px}
+canvas{background:#065f46;margin-top:10px;border-radius:10px;touch-action:none}
+button{margin:5px;padding:12px;font-size:16px}
+</style>
+</head>
+<body>
+<header>Ultimate Retro Football 🏈</header>
+
+<div id="menu">
+<button onclick="startGame('quick')">Quick Play</button>
+<button onclick="startGame('franchise')">Franchise</button>
+</div>
+
+<div id="gameUI" style="display:none">
+<canvas id="game" width="360" height="600"></canvas>
+<br>
+<button onclick="upgrade()">Upgrade (10 coins)</button>
+<button onclick="toggleSound()">Toggle Sound</button>
+</div>
+
+<script>
+let c,ctx,mode,soundOn=true;
+let score=0,coins=0,upgradeQB=1,upgradeSpeed=1;
+let highScore=localStorage.getItem('highScore')||0;
+let ball=null,player={x:180,y:500};
+let targets=[];
+let touchStart=null;
+
+function startGame(m){
+ mode=m;
+ document.getElementById('menu').style.display='none';
+ document.getElementById('gameUI').style.display='block';
+ c=document.getElementById('game');ctx=c.getContext('2d');
+ setupTouch();
+ reset();
+ loop();
+}
+
+function setupTouch(){
+ c.addEventListener('touchstart',e=>{
+  let t=e.touches[0];
+  let rect=c.getBoundingClientRect();
+  touchStart={x:t.clientX-rect.left,y:t.clientY-rect.top};
+ });
+
+ c.addEventListener('touchend',e=>{
+  if(!touchStart) return;
+  let t=e.changedTouches[0];
+  let rect=c.getBoundingClientRect();
+  let tx=t.clientX-rect.left;
+  let ty=t.clientY-rect.top;
+
+  let acc=(Math.random()-0.5)*30/upgradeQB;
+  ball={x:player.x,y:player.y,dx:(tx-player.x+acc)/15,dy:(ty-player.y+acc)/15};
+  playSound();
+  touchStart=null;
+ });
+}
+
+function reset(){
+ ball=null;
+ targets=[
+  {x:50,y:100,s:1.5*upgradeSpeed},
+  {x:300,y:200,s:1.2*upgradeSpeed},
+  {x:180,y:50,s:1.8*upgradeSpeed}
+ ];
+}
+
+function upgrade(){
+ if(coins>=10){coins-=10;upgradeQB+=0.2;upgradeSpeed+=0.2;save();}
+}
+
+function toggleSound(){soundOn=!soundOn;}
+
+function playSound(){
+ if(!soundOn) return;
+ let a=new AudioContext();
+ let o=a.createOscillator();
+ o.connect(a.destination);
+ o.start();
+ o.stop(a.currentTime+0.05);
+}
+
+function save(){
+ localStorage.setItem('save',JSON.stringify({coins,upgradeQB,upgradeSpeed,highScore}));
+}
+
+function load(){
+ let d=JSON.parse(localStorage.getItem('save')||'{}');
+ if(d.coins){coins=d.coins;upgradeQB=d.upgradeQB;upgradeSpeed=d.upgradeSpeed;highScore=d.highScore||0;}
+}
+
+load();
+
+function loop(){
+ requestAnimationFrame(loop);
+ ctx.fillRect(0,0,360,600);
+
+ ctx.fillStyle='white';
+ ctx.fillRect(player.x,player.y,15,15);
+
+ ctx.fillStyle='lime';
+ targets.forEach(t=>{
+  t.x+=Math.sin(Date.now()/300)*0.7;
+  ctx.fillRect(t.x,t.y,15,15);
+ });
+
+ if(ball){
+  ball.x+=ball.dx;
+  ball.y+=ball.dy;
+  ctx.fillStyle='yellow';
+  ctx.fillRect(ball.x,ball.y,8,8);
+
+  targets.forEach(t=>{
+   if(Math.abs(ball.x-t.x)<10 && Math.abs(ball.y-t.y)<10){
+    score++;coins++;
+    if(score>highScore){highScore=score;}
+    reset();
+   }
+  });
+ }
+
+ ctx.fillStyle='white';
+ ctx.fillText('Score: '+score,10,20);
+ ctx.fillText('High: '+highScore,10,40);
+ ctx.fillText('Coins: '+coins,10,60);
+ ctx.fillText('Mode: '+mode,10,80);
+}
+</script>
+
+</body>
+</html>
